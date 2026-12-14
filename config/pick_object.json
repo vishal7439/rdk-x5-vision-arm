@@ -1,0 +1,9 @@
+{
+  "_about": "Settings for the app's Pick button (app_bridge + armlib/pickplan.py). Positions are mm on the table from the base centre (x forward, y left). The fingers open over the bin at bin_xyz_mm (same drop point as config/poses/pick_place.json: change both if you move the bin). carry_z_mm is the height above the bin before lowering into it. Objects within bin_radius_mm of the bin centre count as already in the bin and are not picked. grip_width_mm, grip_z_mm and hover_z_mm are the defaults; the app's sliders send their own values with each pick.",
+  "bin_xyz_mm": [240, 120, 50],
+  "carry_z_mm": 80,
+  "bin_radius_mm": 60,
+  "grip_width_mm": 25,
+  "grip_z_mm": 15,
+  "hover_z_mm": 70
+}

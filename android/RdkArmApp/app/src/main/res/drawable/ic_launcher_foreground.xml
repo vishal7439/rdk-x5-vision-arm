@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- base -->
+    <path
+        android:fillColor="#4FC3B5"
+        android:pathData="M34,74h40v7h-40z" />
+    <!-- upper arm and forearm -->
+    <path
+        android:pathData="M54,72 L44,50 L67,38"
+        android:strokeWidth="6"
+        android:strokeColor="#4FC3B5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- elbow -->
+    <path
+        android:fillColor="#F2B35B"
+        android:pathData="M44,50m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+    <!-- gripper -->
+    <path
+        android:pathData="M67,38 L73,31 M67,38 L75,41"
+        android:strokeWidth="3.5"
+        android:strokeColor="#F2B35B"
+        android:strokeLineCap="round" />
+</vector>

@@ -1,0 +1,11 @@
+{
+  "_about": "Stage 3 sorter (stage3/10_sort.sh). classes: YOLO11 class name -> bin name (COCO names, e.g. bottle, cup, cell phone, scissors, remote, mouse, apple, orange, sports ball). Classes not listed go to default_bin when sort_all_classes is true. bins: where the fingers open, [x, y, z] mm from the base centre (x forward, y to the arm's left). The base turns at most about 40 deg to the left, so keep left bins near y = x * 0.8 or less. Add a second bin like \"B\": [240, -120, 50] (right side) and map classes to it. max_picks 20 = the 20-try test.",
+  "classes": {},
+  "bins": {"A": [240, 120, 50]},
+  "default_bin": "A",
+  "sort_all_classes": true,
+  "ignore_classes": ["person", "dining table", "tv", "laptop", "keyboard", "chair", "bed", "couch"],
+  "min_score": 0.5,
+  "max_attempts": 2,
+  "max_picks": 0
+}

@@ -1,0 +1,11 @@
+{
+  "_about": "VL53L0X ToF sensor on the gripper, pointing along the fingers. i2c_bus 0 = 40-pin header pins 27 (SDA) and 28 (SCL). sensor_behind_tcp_mm: measure from the sensor's little window to the grip point between the finger tips, along the fingers (the CAD guess is 64). holding_margin_mm: how far above the table something must be to count as held. lift_z_mm: the grab check only runs when the grip point is at least this high.",
+  "i2c_bus": 0,
+  "address": 41,
+  "timing_budget_ms": 33,
+  "rate_hz": 20,
+  "max_mm": 1200,
+  "sensor_behind_tcp_mm": 64,
+  "holding_margin_mm": 12,
+  "lift_z_mm": 40
+}

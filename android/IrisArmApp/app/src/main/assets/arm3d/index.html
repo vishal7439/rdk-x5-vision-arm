@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>IrisArm 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; touch-action: none;
+    -webkit-user-select: none; user-select: none; font-family: sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: absolute; left: 10px; top: 8px; max-width: 48%; color: #e3e8ea; font-size: 15px;
+    background: rgba(13, 17, 23, .78); padding: 5px 11px; border-radius: 10px; pointer-events: none; }
+  #hud.bad { color: #ff8a8d; }
+  #legend { position: absolute; right: 10px; bottom: 8px; color: #b8c4c8; font-size: 12px;
+    background: rgba(13, 17, 23, .7); padding: 4px 9px; border-radius: 9px; pointer-events: none; }
+  #legend b { color: #4fc3b5; }
+  .stick { position: absolute; width: 150px; height: 150px; border-radius: 50%; border: 2px solid rgba(79, 195, 181, .45);
+    background: rgba(13, 17, 23, .30); pointer-events: none; display: none; }
+  .stick.on { border-color: rgba(79, 195, 181, .95); background: rgba(79, 195, 181, .12); }
+  .stick .knob { position: absolute; width: 64px; height: 64px; border-radius: 50%; background: rgba(79, 195, 181, .85);
+    box-shadow: 0 0 12px rgba(79, 195, 181, .6); }
+  .stick span { position: absolute; bottom: 100%; left: -40px; right: -40px; margin-bottom: 4px; text-align: center; color: #b8c4c8; font-size: 12px; }
+  #grip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; width: 44%;
+    max-width: 440px; min-width: 250px; padding: 7px 10px 5px; border-radius: 24px; background: rgba(242, 179, 91, .96);
+    color: #2a1800; box-shadow: 0 2px 12px rgba(0, 0, 0, .5); touch-action: none; user-select: none; }
+  #grip .row { display: flex; align-items: center; gap: 8px; }
+  #grip button { border: 0; border-radius: 16px; background: #2a1800; color: #f2b35b; font-size: 15px; font-weight: bold;
+    padding: 8px 11px; touch-action: none; }
+  #grip input { flex: 1; min-width: 60px; height: 34px; margin: 0; background: transparent; -webkit-appearance: none;
+    appearance: none; touch-action: none; }
+  #grip input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: #8a5a1c; }
+  #grip input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -10px; border-radius: 50%;
+    background: #2a1800; border: 3px solid #fff3df; }
+  #grip .val { text-align: center; font-size: 15px; font-weight: bold; margin-top: 1px; }
+  #grip .val small { font-size: 12px; font-weight: normal; }
+  body.remote .stick, body.remote #grip { display: block; }
+  body.remote #legend { right: auto; left: 50%; bottom: 96px; transform: translateX(-50%); white-space: nowrap; }
+  body.remote.sim #legend { display: none; }
+  body.compact #grip { bottom: 6px; padding: 4px 8px 3px; min-width: 200px; }
+  body.compact #grip button { font-size: 13px; padding: 5px 8px; }
+  body.compact #grip input { height: 28px; }
+  body.compact #grip .val { font-size: 12px; }
+  body.compact.remote #legend { bottom: 72px; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">Loading the arm ...</div>
+<div id="legend"><b>ghost</b> = where you want it &nbsp; solid = the real arm</div>
+<div class="stick" id="stL"><div class="knob"></div><span>BASE &#9664; &#9654; &nbsp; SHOULDER &#9650; &#9660;</span></div>
+<div class="stick" id="stR"><div class="knob"></div><span>WRIST &#9664; &#9654; &nbsp; ELBOW &#9650; &#9660;</span></div>
+<div id="grip">
+  <div class="row"><button id="gripClose">Close</button><input id="gripRange" type="range" min="0" max="30" step="1" value="12"><button id="gripOpen">Open</button></div>
+  <div class="val" id="gripVal">Grip 12&deg;</div>
+</div>
+<script src="three.min.js"></script>
+<script src="STLLoader.js"></script>
+<script src="parts.js"></script>
+<script>
+/*
+ * IrisArm 3D control. The real printed parts (CAD rev 8), moving exactly like the arm.
+ * Remote (default): two floating thumb sticks, anywhere on each half of the screen,
+ *   left stick  : left/right = M5 base, up/down = M4 shoulder
+ *   right stick : up/down = M3 elbow, left/right = M2 wrist roll
+ *   Grip slider : M1 in degrees; Close / Open at its ends = fully closed / open.
+ *                 Live: 2 s after a closing move the fingers relax 1 deg, so the servo
+ *                 does not keep straining against a hard object.
+ * Touch parts (Pointer Events, any number of fingers):
+ *   1 finger on the column / upper arm / forearm  -> turn M5 / M4 / M3
+ *   1 finger on the gripper or the amber ball      -> drag the grip point (inverse kinematics)
+ *   2 fingers on the gripper                       -> twist = M2 wrist roll, pinch = M1 gripper
+ *   1 finger elsewhere = orbit, 2 fingers elsewhere = zoom and pan
+ * Kotlin talks to window.iris; the page answers through window.IrisBridge.
+ * Kinematics, IK and the safety rules are the same maths as armlib (kinematics.py, safety.py).
+ */
+(function () {
+'use strict';
+const D = Math.PI / 180;
+const cv = document.getElementById('cv');
+const hud = document.getElementById('hud');
+const bridge = window.IrisBridge || { onReady() {}, onTarget() {} };
+
+function say(text, bad) { hud.textContent = text; hud.className = bad ? 'bad' : ''; }
+if (!window.THREE || !THREE.STLLoader || !window.IRIS_PARTS) { say('Could not load the 3D files.', true); return; }
+
+/* ---------- geometry from the CAD (mm) ---------- */
+const F = { m5x: 46.461, m5y: -12.4492, pinZ: 56.9, tZ: 56.6, sZ: 138, L1: 120, eZ: -6, rX: 135.9, rY: 36, rZ: -4.3,
+            fX: 22, fY: -37.4, fZ: 12.05 };
+const S8 = { pivX: 400.1, pivZ: 205 }, TILT = 40;
+const TCP_LOCAL = [F.fX + 64, F.fY + 3, 0];           // grip centre in the wrist frame
+const HOME = { m5: 0, m4: 20, m3: -50, m2: 0, m1: 12 };
+let LIM = { m1: [0, 30], m2: [-90, 90], m3: [-90, 90], m4: [-50, 50], m5: [-90, 90] };
+const NAMES = { m5: 'Base M5', m4: 'Shoulder M4', m3: 'Elbow M3', m2: 'Wrist roll M2', m1: 'Gripper M1' };
+
+/* part, frame, material  (frame decides which joint a touch turns) */
+const PARTS = [
+  ['base', 'B', 'pl'], ['legs', 'B', 'pl'], ['m5', 'B', 'sv'], ['base_pinion', 'P', 'tn'],
+  ['turntable_gear', 'T', 'tn'], ['turntable_rod', 'T', 'tn'], ['rod_washer', 'T', 'pl'],
+  ['column_socket', 'T', 'pl'], ['column', 'T', 'pl'], ['m4', 'T', 'dz'], ['cap_m4', 'T', 'pl'], ['clips_col', 'T', 'tn'],
+  ['upper_fork', 'S', 'pl'], ['upper_fork_idler', 'S', 'tn'], ['upper_beam', 'S', 'pl'], ['m3', 'S', 'sv'],
+  ['cap_m3', 'S', 'pl'], ['clips_arm', 'S', 'tn'],
+  ['fore_fork', 'E', 'pl'], ['fore_fork_idler', 'E', 'tn'], ['fore_beam', 'E', 'pl'], ['wrist_mount', 'E', 'pl'],
+  ['m2', 'E', 'sv'], ['clip_fore', 'E', 'tn'],
+  ['gripper_base', 'R', 'tn'], ['m1', 'R', 'sv'], ['pivot_spacer', 'R', 'pl'], ['finger_a', 'FA', 'pl'], ['finger_b', 'FB', 'pl'],
+  ['front_base', 'B', 'pl'], ['front_case', 'B', 'bd'], ['front_post', 'B', 'pl'], ['front_top', 'B', 'pl'],
+  ['cam_head_low', 'H2', 'tn'], ['camera_low', 'H2', 'cm'], ['link_bar_a', 'B', 'tn'], ['link_bar_b', 'B', 'tn'],
+];
+const ROLE = { T: 'm5', S: 'm4', E: 'm3', R: 'grip', FA: 'grip', FB: 'grip' };   // others: the view
+const MOVING = new Set(['T', 'S', 'E', 'R', 'FA', 'FB']);
+
+/* ---------- small 4x4 maths (row-major), same chain as armlib/kinematics.py ---------- */
+function Tm(x, y, z) { return [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z, 0, 0, 0, 1]; }
+function Rx(d) { const a = d * D, c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1]; }
+function Ry(d) { const a = d * D, c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 0, 0, 0, 1]; }
+function Rz(d) { const a = d * D, c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; }
+function mul(A, B) {
+  const o = new Array(16);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    o[r * 4 + c] = A[r * 4] * B[c] + A[r * 4 + 1] * B[4 + c] + A[r * 4 + 2] * B[8 + c] + A[r * 4 + 3] * B[12 + c];
+  }
+  return o;
+}
+function app(M, p) {
+  return [M[0] * p[0] + M[1] * p[1] + M[2] * p[2] + M[3], M[4] * p[0] + M[5] * p[1] + M[6] * p[2] + M[7],
+          M[8] * p[0] + M[9] * p[1] + M[10] * p[2] + M[11]];
+}
+function kframes(j) {
+  const turn = mul(Tm(0, 0, F.tZ), Rz(j.m5));
+  const sh = mul(mul(mul(turn, Tm(0, 0, F.sZ)), Rx(90)), Rz(j.m4));
+  const el = mul(mul(sh, Tm(F.L1, 0, F.eZ)), Rz(j.m3));
+  const wr = mul(mul(el, Tm(F.rX, F.rY, F.rZ)), Rx(j.m2));
+  return { wr, fa: mul(mul(wr, Tm(F.fX, F.fY, -F.fZ)), Ry(j.m1)), fb: mul(mul(wr, Tm(F.fX, F.fY, F.fZ)), Ry(-j.m1)) };
+}
+function tcp(j) { return app(kframes(j).wr, TCP_LOCAL); }
+function fingerMinZ(j) {
+  const f = kframes(j); let z = 1e9;
+  for (const M of [f.fa, f.fb]) for (const y of [0, 6]) for (const zz of [-12, 12]) z = Math.min(z, app(M, [72, y, zz])[2]);
+  return z;
+}
+/* the CAD safety rules (armlib/safety.py with the default rules) */
+function problems(j) {
+  const out = [];
+  for (const k of ['m5', 'm4', 'm3', 'm2', 'm1']) {
+    if (j[k] < LIM[k][0] - 1e-6 || j[k] > LIM[k][1] + 1e-6) out.push(NAMES[k] + ' past its limit');
+  }
+  if (j.m4 > 50 + 1e-6) out.push('M4 above 50 degrees can reach the camera stand');
+  if (j.m4 + j.m3 > 1e-6) out.push('forearm above level');
+  const p = tcp(j);
+  if (Math.hypot(p[0], p[1]) < 150) out.push('grip point too close to the base');
+  if (fingerMinZ(j) < 3) out.push('finger tips would hit the table');
+  return out;
+}
+/* inverse kinematics for m5, m4, m3 (damped least squares, numeric Jacobian) */
+function solve3(A, b) {
+  const M = [[A[0][0], A[0][1], A[0][2], b[0]], [A[1][0], A[1][1], A[1][2], b[1]], [A[2][0], A[2][1], A[2][2], b[2]]];
+  for (let c = 0; c < 3; c++) {
+    let p = c; for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    if (Math.abs(M[c][c]) < 1e-12) return [0, 0, 0];
+    for (let r = 0; r < 3; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k < 4; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return [M[0][3] / M[0][0], M[1][3] / M[1][1], M[2][3] / M[2][2]];
+}
+function ik(target, start) {
+  const keys = ['m5', 'm4', 'm3'];
+  const j = Object.assign({}, start);
+  let best = Object.assign({}, j), bestErr = 1e9;
+  for (let it = 0; it < 60; it++) {
+    const p = tcp(j), e = [target[0] - p[0], target[1] - p[1], target[2] - p[2]];
+    const err = Math.hypot(e[0], e[1], e[2]);
+    if (err < bestErr) { bestErr = err; best = Object.assign({}, j); }
+    if (err < 0.5) break;
+    const Jc = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], h = 0.5;
+    keys.forEach((k, c) => {
+      const jj = Object.assign({}, j); jj[k] += h; const q = tcp(jj);
+      for (let r = 0; r < 3; r++) Jc[r][c] = (q[r] - p[r]) / h;
+    });
+    const lam = 2.0, A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      for (let k = 0; k < 3; k++) A[r][c] += Jc[k][r] * Jc[k][c];
+      if (r === c) A[r][c] += lam * lam;
+    }
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) b[r] += Jc[k][r] * e[k];
+    const dq = solve3(A, b);
+    keys.forEach((k, c) => {
+      const step = Math.max(-8, Math.min(8, dq[c]));
+      j[k] = Math.max(LIM[k][0], Math.min(LIM[k][1], j[k] + step));
+    });
+  }
+  return { j: best, err: bestErr };
+}
+
+/* ---------- scene ---------- */
+let R;
+try {
+  R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+} catch (err) {
+  say('3D is not available on this phone (WebGL): ' + (err && err.message ? err.message : err), true);
+  return;
+}
+R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+const cam = new THREE.PerspectiveCamera(38, 1, 1, 6000);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x50606f, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(300, 600, 350); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xdde8ff, 0.3); fill.position.set(-350, 250, -250); scene.add(fill);
+const grid = new THREE.GridHelper(1000, 50, 0x2f5f7f, 0x1b2a38); grid.position.set(150, 0, 0); scene.add(grid);
+
+function chain() {
+  const G = () => new THREE.Group();
+  const root = G(); root.rotation.x = -Math.PI / 2;
+  const B = G(), P = G(), T = G(), Sf = G(), S = G(), E = G(), Rr = G(), FA = G(), FB = G(), H2 = G();
+  root.add(B, P, T); P.position.set(F.m5x, F.m5y, F.pinZ); T.position.z = F.tZ;
+  T.add(Sf); Sf.position.z = F.sZ; Sf.rotation.x = Math.PI / 2; Sf.add(S);
+  S.add(E); E.position.set(F.L1, 0, F.eZ);
+  E.add(Rr); Rr.position.set(F.rX, F.rY, F.rZ);
+  Rr.add(FA, FB); FA.position.set(F.fX, F.fY, -F.fZ); FB.position.set(F.fX, F.fY, F.fZ);
+  B.add(H2); H2.position.set(S8.pivX, 0, S8.pivZ); H2.rotation.set(0, -TILT * D, Math.PI, 'ZYX');
+  return {
+    root, fr: { B, P, T, S, E, R: Rr, FA, FB, H2 },
+    apply(j) {
+      T.rotation.z = j.m5 * D; P.rotation.z = -j.m5 * D; S.rotation.z = j.m4 * D; E.rotation.z = j.m3 * D;
+      Rr.rotation.x = j.m2 * D; FA.rotation.y = j.m1 * D; FB.rotation.y = -j.m1 * D;
+    },
+  };
+}
+/* "main" = the solid arm you see working; "shadow" = the see-through second arm */
+const main = chain(), shadow = chain();
+scene.add(main.root, shadow.root);
+
+const MAT = {
+  pl: new THREE.MeshStandardMaterial({ color: 0xeee8dc, roughness: 0.6 }),
+  tn: new THREE.MeshStandardMaterial({ color: 0xd8a75e, roughness: 0.55 }),
+  sv: new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.45, metalness: 0.1 }),
+  dz: new THREE.MeshStandardMaterial({ color: 0x6b1f24, roughness: 0.35, metalness: 0.35 }),
+  bd: new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.35, metalness: 0.55 }),
+  cm: new THREE.MeshStandardMaterial({ color: 0x1f4a33, roughness: 0.5 }),
+};
+const GHOST_OK = 0x4fc3b5, GHOST_BAD = 0xe5484d;
+const shadowMat = new THREE.MeshStandardMaterial({ color: GHOST_OK, transparent: true, opacity: 0.38, depthWrite: false,
+  emissive: 0x15524b, roughness: 0.4 });
+
+const baseMeshes = [], mainMoving = [], shadowMeshes = [], ghostByName = {};
+const loader = new THREE.STLLoader();
+function b64buf(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+PARTS.forEach(([name, frame, mat]) => {
+  const data = window.IRIS_PARTS[name]; if (!data) return;
+  const geo = loader.parse(b64buf(data)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, MAT[mat]); m.userData = { role: ROLE[frame] || 'view' };
+  main.fr[frame].add(m);
+  if (MOVING.has(frame)) {
+    mainMoving.push(m);
+    const g = new THREE.Mesh(geo, shadowMat); g.userData = { role: ROLE[frame] }; g.renderOrder = 2;
+    shadow.fr[frame].add(g); shadowMeshes.push(g); ghostByName[name] = g;
+  } else {
+    baseMeshes.push(m);
+  }
+});
+window.IRIS_PARTS = null;      // free the text
+/* amber ball on the grip point: grab it to drag the arm (Touch parts mode) */
+const tipBall = new THREE.Mesh(new THREE.SphereGeometry(11, 20, 14),
+  new THREE.MeshStandardMaterial({ color: 0xf2b35b, emissive: 0x6a4a10, transparent: true, opacity: 0.9 }));
+tipBall.position.set(TCP_LOCAL[0], TCP_LOCAL[1], TCP_LOCAL[2]); tipBall.userData = { role: 'grip' }; tipBall.renderOrder = 3;
+
+/* ---------- state ---------- */
+const realJ = Object.assign({}, HOME), J = Object.assign({}, HOME);
+let dirty = false;            // true after you move the arm (it stops following the real arm until it gets there)
+let live = false, connected = false, control = 'remote';
+let needRender = true, lastEmit = 0;
+/*
+ * Three looks:
+ *   A  connected, Ghost mode : solid = the real arm, teal shadow = your target (move it, then Go)
+ *   B  connected, Live mode  : solid = what you command (the real arm follows), faint shadow = the real arm while it catches up
+ *   C  not connected         : solid = a simulation of the arm moving exactly as you command
+ */
+let look = 'C';
+let pickable = [];
+function cmdChain() { return look === 'A' ? shadow : main; }
+function near(a, b, tol) { return ['m5', 'm4', 'm3', 'm2', 'm1'].every(k => Math.abs(a[k] - b[k]) < tol); }
+function paintShadow() {
+  if (look === 'A') {
+    const bad = problems(J).length > 0;
+    shadowMat.color.setHex(bad ? GHOST_BAD : GHOST_OK); shadowMat.emissive.setHex(bad ? 0x5a1416 : 0x15524b); shadowMat.opacity = 0.38;
+  } else {
+    shadowMat.color.setHex(0x9aa7b0); shadowMat.emissive.setHex(0x000000); shadowMat.opacity = 0.16;
+  }
+}
+function drawArms() {
+  if (look === 'A') { main.apply(realJ); shadow.apply(J); shadow.root.visible = true; }
+  else { main.apply(J); shadow.apply(realJ); shadow.root.visible = look === 'B' && !near(realJ, J, 3); }
+  paintShadow(); needRender = true;
+}
+function applyLook() {
+  look = !connected ? 'C' : (live ? 'B' : 'A');
+  document.body.classList.toggle('sim', look === 'C');
+  cmdChain().fr.R.add(tipBall);
+  tipBall.visible = control === 'parts';
+  pickable = (control === 'parts' ? [tipBall] : []).concat(look === 'A' ? shadowMeshes : mainMoving, baseMeshes);
+  drawArms();
+  document.getElementById('legend').innerHTML = look === 'A'
+    ? '<b>teal</b> = where you want it &nbsp; solid = the real arm'
+    : (look === 'B' ? 'solid = what you command (the real arm follows) &nbsp; faint = the real arm' : 'simulation: not connected to the arm');
+}
+function emit(final) {
+  const now = performance.now();
+  if (!final && now - lastEmit < 80) return;
+  lastEmit = now;
+  const p = problems(J);
+  const out = {}; for (const k in J) out[k] = Math.round(J[k] * 10) / 10;
+  try { bridge.onTarget(JSON.stringify(out), p.length === 0, p.join('; '), !!final); } catch (e) { /* no bridge in a browser */ }
+}
+function updateGhost() { drawArms(); }
+
+/* ---------- camera (orbit around a target, Y up) ---------- */
+const view = { tx: 170, ty: 110, tz: 0, r: 780, th: 65 * D, ph: 66 * D };
+const VIEWS = { iso: [65, 66, 780], behind: [200, 58, 940], side: [-90, 75, 760], top: [0, 4, 860] };
+function placeCam() {
+  const s = Math.sin(view.ph);
+  cam.position.set(view.tx + view.r * s * Math.cos(view.th), view.ty + view.r * Math.cos(view.ph), view.tz + view.r * s * Math.sin(view.th));
+  cam.lookAt(view.tx, view.ty, view.tz); cam.updateMatrixWorld(); needRender = true;
+}
+function setView(name) { const v = VIEWS[name]; if (!v) return; view.th = v[0] * D; view.ph = v[1] * D; view.r = v[2]; view.tx = 170; view.ty = 110; view.tz = 0; placeCam(); }
+setView('behind');
+
+/* ---------- helpers ---------- */
+const ptrs = new Map();       // pointerId -> {x, y}
+let gest = null;
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function rel(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; }
+function pickAt(x, y) {
+  const r = cv.getBoundingClientRect();
+  ndc.set(x / r.width * 2 - 1, -(y / r.height) * 2 + 1); ray.setFromCamera(ndc, cam);
+  scene.updateMatrixWorld(true);
+  return ray.intersectObjects(pickable.filter(o => o.visible !== false), false)[0] || null;
+}
+function toScreen(v) { const r = cv.getBoundingClientRect(), p = v.clone().project(cam); return [(p.x + 1) / 2 * r.width, (1 - p.y) / 2 * r.height]; }
+const jointFrame = { m5: 'T', m4: 'S', m3: 'E' };
+function towardViewer(axis, at) { return axis.dot(cam.position.clone().sub(at)) >= 0 ? 1 : -1; }
+function two() { const [a, b] = [...ptrs.values()]; return { a, b, d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(-(b.y - a.y), b.x - a.x),
+  mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
+function clampJ(k, v) { return Math.max(LIM[k][0], Math.min(LIM[k][1], v)); }
+function anglesText() { return 'Base ' + Math.round(J.m5) + '   Shoulder ' + Math.round(J.m4) + '   Elbow ' + Math.round(J.m3) +
+  '   Wrist ' + Math.round(J.m2) + '   Grip ' + Math.round(J.m1); }
+function status() {
+  const p = problems(J);
+  if (p.length) say(p[0], true);
+  else if (gest && gest.label) say(gest.label(), false);
+}
+
+/* ---------- Remote: two floating thumb sticks + grip slider ---------- */
+let STICK_R = 62, STICK_S = 150;
+const DZ = 0.12;
+const sticks = {
+  L: { id: null, x: 0, y: 0, cx: 0, cy: 0, el: document.getElementById('stL') },
+  R: { id: null, x: 0, y: 0, cx: 0, cy: 0, el: document.getElementById('stR') },
+};
+/* stick, axis, joint, speed in deg/s at full push (sign: which way is "+") */
+const AXES = [
+  ['L', 'x', 'm5', -60],      // left stick right -> base turns right (M5 down)
+  ['L', 'y', 'm4', 35],       // left stick up    -> shoulder up (the 20 kg servo)
+  ['R', 'y', 'm3', 50],       // right stick up   -> elbow up
+  ['R', 'x', 'm2', 90],       // right stick right -> wrist roll right
+];
+/* stick size follows the view: big on a full screen, smaller when the 3D area is short */
+function sizeSticks(w, h) {
+  STICK_S = Math.round(Math.max(84, Math.min(150, h * 0.5, w * 0.22)));
+  STICK_R = STICK_S * 0.41;
+  for (const side of ['L', 'R']) {
+    const el = sticks[side].el, k = el.querySelector('.knob'), kn = Math.round(STICK_S * 0.43);
+    el.style.width = el.style.height = STICK_S + 'px';
+    k.style.width = k.style.height = kn + 'px';
+  }
+  document.body.classList.toggle('compact', h < 300);
+}
+function restStick(s, side) {
+  const r = cv.getBoundingClientRect(), m = 14 + STICK_S / 2;
+  s.cx = side === 'L' ? m + 10 : r.width - m - 10; s.cy = r.height - m;
+  s.x = 0; s.y = 0; drawStick(s, false);
+}
+function drawStick(s, active) {
+  const half = STICK_S / 2, kn = Math.round(STICK_S * 0.43);
+  s.el.style.left = (s.cx - half) + 'px'; s.el.style.top = (s.cy - half) + 'px';
+  s.el.classList.toggle('on', active);
+  const k = s.el.querySelector('.knob');
+  k.style.left = (half - kn / 2 - 2 + s.x * STICK_R) + 'px'; k.style.top = (half - kn / 2 - 2 - s.y * STICK_R) + 'px';
+}
+function stickMove(s, p) {
+  let dx = p.x - s.cx, dy = p.y - s.cy; const d = Math.hypot(dx, dy);
+  if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
+  s.x = dx / STICK_R; s.y = -dy / STICK_R; drawStick(s, true);
+}
+let blocked = '', remoteActive = false;
+function stepRemote(dt) {
+  if (control !== 'remote') return;
+  let moved = false; blocked = '';
+  for (const [side, ax, k, speed] of AXES) {
+    const s = sticks[side]; if (s.id === null) continue;
+    const d = s[ax], a = Math.abs(d); if (a < DZ) continue;
+    const v = Math.sign(d) * Math.pow((a - DZ) / (1 - DZ), 2) * speed;
+    const nv = clampJ(k, J[k] + v * dt);
+    if (Math.abs(nv - J[k]) < 1e-9) { blocked = NAMES[k] + ' is at its limit'; continue; }
+    const trial = Object.assign({}, J); trial[k] = nv;
+    const before = problems(J), after = problems(trial);
+    const fresh = after.filter(x => before.indexOf(x) < 0);
+    if (fresh.length) { blocked = fresh[0]; continue; }
+    J[k] = nv; moved = true;
+  }
+  if (moved) { dirty = true; drawArms(); emit(false); }
+  if (sticks.L.id !== null || sticks.R.id !== null) {
+    remoteActive = true;
+    if (blocked) say('Stopped: ' + blocked, true); else say(anglesText(), false);
+  } else if (remoteActive) {
+    remoteActive = false; emit(true); say(anglesText(), false);
+  }
+}
+const gripRange = document.getElementById('gripRange'), gripVal = document.getElementById('gripVal');
+const EASE_DEG = 1, EASE_AFTER_MS = 2000;
+let gripDragging = false, easeTimer = null;
+/* tip gap in mm for a gripper angle (same geometry as armlib/kinematics.grip_angle_for_width) */
+function gapMm(a) { return 1.1 + 128 * Math.sin(Math.max(0, a) * Math.PI / 180); }
+function paintGrip() {
+  gripRange.min = LIM.m1[0]; gripRange.max = LIM.m1[1];
+  if (!gripDragging) gripRange.value = Math.round(J.m1);
+  gripVal.innerHTML = 'Grip ' + Math.round(J.m1) + '&deg; <small>(tips about ' + Math.round(gapMm(J.m1)) + ' mm apart)</small>';
+}
+/* Live only: 2 s after a closing move, open 1 deg so a servo blocked by a hard object stops straining */
+function scheduleEase(closing) {
+  clearTimeout(easeTimer); easeTimer = null;
+  if (!closing || !live || !connected || J.m1 > LIM.m1[1] - 3) return;
+  const at = J.m1;
+  easeTimer = setTimeout(() => {
+    easeTimer = null;
+    if (gripDragging || Math.abs(J.m1 - at) > 0.01) return;        // you moved it since
+    J.m1 = clampJ('m1', J.m1 + EASE_DEG); dirty = true; drawArms(); emit(true); paintGrip();
+    say('Grip eased ' + EASE_DEG + '\u00b0 so the servo does not strain', false);
+  }, EASE_AFTER_MS);
+}
+function setGrip(v, final) {
+  const before = J.m1;
+  J.m1 = clampJ('m1', v);
+  dirty = true; drawArms(); emit(final); paintGrip();
+  if (final) scheduleEase(J.m1 < before - 0.01 || J.m1 <= LIM.m1[0] + 0.01);
+}
+for (const el of [gripRange, document.getElementById('gripClose'), document.getElementById('gripOpen')]) {
+  el.addEventListener('pointerdown', e => e.stopPropagation());   // never a stick or an arm gesture
+}
+let gripStart = 0;
+gripRange.addEventListener('pointerdown', () => { gripDragging = true; gripStart = J.m1; clearTimeout(easeTimer); });
+gripRange.addEventListener('input', () => { setGrip(+gripRange.value, false); say('Gripper ' + Math.round(J.m1) + '\u00b0', false); });
+gripRange.addEventListener('change', () => {
+  gripDragging = false;
+  const closing = +gripRange.value < gripStart - 0.01;
+  setGrip(+gripRange.value, true);
+  if (!closing) { clearTimeout(easeTimer); easeTimer = null; }
+});
+for (const ev of ['pointerup', 'pointercancel']) gripRange.addEventListener(ev, () => { gripDragging = false; });
+document.getElementById('gripClose').addEventListener('pointerdown', e => {
+  e.preventDefault(); setGrip(LIM.m1[0], true); say('Gripper closing', false);
+});
+document.getElementById('gripOpen').addEventListener('pointerdown', e => {
+  e.preventDefault(); clearTimeout(easeTimer); easeTimer = null; setGrip(LIM.m1[1], true); say('Gripper opening', false);
+});
+
+/* ---------- Touch parts: the gestures on the 3D arm itself ---------- */
+function startGesture() {
+  if (ptrs.size === 1) {
+    const p = [...ptrs.values()][0];
+    const h = pickAt(p.x, p.y);
+    const role = h ? h.object.userData.role : 'view';
+    if (role === 'm5' || role === 'm4' || role === 'm3') {
+      gest = { type: 'joint', joint: role, hit: h.point.clone(), x: p.x, y: p.y,
+               label: () => NAMES[role] + ': ' + Math.round(J[role]) + ' deg' };
+    } else if (role === 'grip') {
+      scene.updateMatrixWorld(true);
+      const w = new THREE.Vector3(); tipBall.getWorldPosition(w);
+      const n = new THREE.Vector3(); cam.getWorldDirection(n);
+      gest = { type: 'tip', plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n, w), x: p.x, y: p.y,
+               label: () => { const t = tcp(J); return 'Grip point: x ' + Math.round(t[0]) + '  y ' + Math.round(t[1]) + '  z ' + Math.round(t[2]) + ' mm'; } };
+    } else {
+      gest = { type: 'orbit', x: p.x, y: p.y };
+    }
+  } else if (ptrs.size === 2) {
+    const t = two();
+    const onGrip = (gest && gest.type === 'tip') || (() => { const h = pickAt(t.mx, t.my); return h && h.object.userData.role === 'grip'; })();
+    if (gest && (gest.type === 'joint' || gest.type === 'tip')) emit(true);
+    if (onGrip) {
+      gest = { type: 'grip2', d0: t.d, a0: t.ang, m1: J.m1, m2: J.m2,
+               label: () => 'Wrist roll ' + Math.round(J.m2) + ' deg   Gripper ' + Math.round(J.m1) + ' deg' };
+    } else {
+      gest = { type: 'view2', d0: t.d, r0: view.r, mx: t.mx, my: t.my };
+    }
+  } else {
+    gest = { type: 'none' };
+  }
+  status();
+}
+
+function moveGesture() {
+  if (!gest) return;
+  if (gest.type === 'orbit') {
+    const p = [...ptrs.values()][0];
+    view.th += (p.x - gest.x) * 0.008; view.ph = Math.max(0.06, Math.min(1.53, view.ph - (p.y - gest.y) * 0.008));
+    gest.x = p.x; gest.y = p.y; placeCam(); return;
+  }
+  if (gest.type === 'view2') {
+    const t = two();
+    view.r = Math.max(260, Math.min(1700, gest.r0 * gest.d0 / Math.max(20, t.d)));
+    const k = view.r / Math.max(300, cv.getBoundingClientRect().height) * 1.1;
+    const right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3();
+    cam.getWorldDirection(fwd); right.crossVectors(fwd, cam.up).normalize(); up.crossVectors(right, fwd).normalize();
+    const dx = (t.mx - gest.mx) * k, dy = (t.my - gest.my) * k;
+    view.tx -= right.x * dx - up.x * dy; view.ty -= right.y * dx - up.y * dy; view.tz -= right.z * dx - up.z * dy;
+    gest.mx = t.mx; gest.my = t.my; placeCam(); return;
+  }
+  if (gest.type === 'joint') {
+    const p = [...ptrs.values()][0];
+    const fr = cmdChain().fr[jointFrame[gest.joint]];
+    scene.updateMatrixWorld(true);
+    const pivot = new THREE.Vector3().setFromMatrixPosition(fr.matrixWorld);
+    const axis = new THREE.Vector3(0, 0, 1).transformDirection(fr.matrixWorld);
+    // lever point: the touched point, pushed at least 120 mm out from the joint axis
+    const rel0 = gest.hit.clone().sub(pivot), along = axis.clone().multiplyScalar(rel0.dot(axis));
+    const perp = rel0.clone().sub(along);
+    if (perp.length() < 120) {
+      if (perp.length() < 1) perp.copy(new THREE.Vector3(1, 0, 0).sub(axis.clone().multiplyScalar(axis.x)));
+      perp.setLength(120);
+    }
+    const lever = pivot.clone().add(along).add(perp);
+    const eps = 0.02;
+    const p2 = lever.clone().sub(pivot).applyAxisAngle(axis, eps).add(pivot);
+    const s1 = toScreen(lever), s2 = toScreen(p2);
+    const tx = (s2[0] - s1[0]) / eps, ty = (s2[1] - s1[1]) / eps, tt = tx * tx + ty * ty;
+    const dx = p.x - gest.x, dy = p.y - gest.y;
+    let dth = tt > 900 ? (dx * tx + dy * ty) / tt : -dy * 0.006;
+    dth = Math.max(-0.3, Math.min(0.3, dth));
+    const k = gest.joint, nv = clampJ(k, J[k] + dth / D), applied = (nv - J[k]) * D;
+    gest.hit = gest.hit.clone().sub(pivot).applyAxisAngle(axis, applied).add(pivot);
+    J[k] = nv; gest.x = p.x; gest.y = p.y; dirty = true;
+    drawArms(); emit(false); status(); return;
+  }
+  if (gest.type === 'tip') {
+    const p = [...ptrs.values()][0];
+    const r = cv.getBoundingClientRect();
+    ndc.set(p.x / r.width * 2 - 1, -(p.y / r.height) * 2 + 1); ray.setFromCamera(ndc, cam);
+    const w = new THREE.Vector3();
+    if (!ray.ray.intersectPlane(gest.plane, w)) return;
+    const target = [w.x, -w.z, w.y];                   // world (Y up) -> CAD (Z up)
+    const sol = ik(target, J);
+    J.m5 = sol.j.m5; J.m4 = sol.j.m4; J.m3 = sol.j.m3; dirty = true;
+    drawArms(); emit(false);
+    if (sol.err > 4 && !problems(J).length) say("Can't reach further that way", true); else status();
+    return;
+  }
+  if (gest.type === 'grip2') {
+    const t = two();
+    let twist = (t.ang - gest.a0) / D; while (twist > 180) twist -= 360; while (twist < -180) twist += 360;
+    const pinch = t.d - gest.d0;
+    scene.updateMatrixWorld(true);
+    const R2 = cmdChain().fr.R;
+    const axis = new THREE.Vector3(1, 0, 0).transformDirection(R2.matrixWorld);
+    const at = new THREE.Vector3().setFromMatrixPosition(R2.matrixWorld);
+    if (Math.abs(twist) > 4) J.m2 = clampJ('m2', gest.m2 + (twist - Math.sign(twist) * 4) * towardViewer(axis, at));
+    if (Math.abs(pinch) > 12) J.m1 = clampJ('m1', gest.m1 + (pinch - Math.sign(pinch) * 12) * 0.12);
+    dirty = true; drawArms(); emit(false); status(); paintGrip();
+  }
+}
+
+function endGesture() {
+  if (gest && (gest.type === 'joint' || gest.type === 'tip' || gest.type === 'grip2')) emit(true);
+}
+
+/* ---------- pointer routing ---------- */
+cv.addEventListener('pointerdown', e => {
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ }
+  const p = rel(e);
+  if (control === 'remote') {
+    const side = p.x < p.w / 2 ? 'L' : 'R', s = sticks[side];
+    if (s.id === null) { s.id = e.pointerId; s.cx = p.x; s.cy = p.y; s.x = 0; s.y = 0; drawStick(s, true); }
+    e.preventDefault(); return;
+  }
+  ptrs.set(e.pointerId, { x: p.x, y: p.y });
+  startGesture(); e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  const p = rel(e);
+  if (control === 'remote') {
+    for (const side of ['L', 'R']) if (sticks[side].id === e.pointerId) stickMove(sticks[side], p);
+    e.preventDefault(); return;
+  }
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: p.x, y: p.y });
+  moveGesture(); e.preventDefault();
+});
+function up(e) {
+  for (const side of ['L', 'R']) if (sticks[side].id === e.pointerId) { sticks[side].id = null; restStick(sticks[side], side); }
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (ptrs.size === 0) { endGesture(); gest = null; }
+  else { if (gest && gest.type === 'grip2') emit(true); gest = { type: 'none' }; }
+}
+cv.addEventListener('pointerup', up);
+cv.addEventListener('pointercancel', up);
+
+/* ---------- API for the app ---------- */
+window.iris = {
+  /** real joint angles from the board */
+  setReal(j) {
+    Object.assign(realJ, j);
+    const busy = gest || sticks.L.id !== null || sticks.R.id !== null || gripDragging;
+    // once the real arm has reached the target, the target follows the real arm again
+    if (dirty && !busy && near(realJ, J, 2)) dirty = false;
+    if (!dirty && !busy) Object.assign(J, realJ);
+    drawArms(); paintGrip();
+  },
+  /** target back onto the real arm (and follow it again) */
+  syncGhost() { dirty = false; Object.assign(J, realJ); drawArms(); paintGrip(); emit(true); say('Back on the real arm', false); },
+  setLimits(l) { for (const k in l) if (LIM[k] && l[k] && l[k].length === 2) LIM[k] = [l[k][0], l[k][1]]; drawArms(); paintGrip(); },
+  setMode(m) {
+    live = m === 'live'; applyLook();
+    say(!connected ? 'Simulation: not connected to the arm' : (live ? 'LIVE: the real arm follows' : 'Ghost mode: move the teal arm, then tap Go'), live);
+  },
+  setConnected(c) {
+    const was = connected; connected = !!c; if (was !== connected) { applyLook(); if (!connected) say('Simulation: not connected to the arm', false); }
+  },
+  /** 'remote' = two thumb sticks + grip slider; 'parts' = touch the arm's parts */
+  setControl(c) {
+    control = c === 'parts' ? 'parts' : 'remote';
+    document.body.classList.toggle('remote', control === 'remote');
+    for (const side of ['L', 'R']) { sticks[side].id = null; restStick(sticks[side], side); }
+    ptrs.clear(); gest = null; applyLook();
+    if (control === 'remote') { setView('behind'); say('Left stick: base and shoulder.  Right stick: elbow and wrist.  Slider: gripper', false); }
+    else say('Drag a joint, the amber ball, or two fingers on the gripper', false);
+  },
+  /** screen positions (px) of the grip point and the joints, for tests and hints */
+  where() {
+    scene.updateMatrixWorld(true);
+    const w = new THREE.Vector3(), out = {};
+    tipBall.getWorldPosition(w); out.tip = toScreen(w);
+    const c = cmdChain();
+    const mid = (fr, x) => { const v = new THREE.Vector3(x, 0, 0).applyMatrix4(fr.matrixWorld); return toScreen(v); };
+    out.upper = mid(c.fr.S, 60); out.fore = mid(c.fr.E, 60);
+    const box = new THREE.Box3().setFromObject(look === 'A' ? ghostByName.column : mainMoving.find(m => m.parent === c.fr.T) || c.fr.T), cc = new THREE.Vector3();
+    out.column = toScreen(box.getCenter(cc));
+    out.j = Object.assign({}, J);
+    return out;
+  },
+  view(name) { setView(name); },
+};
+
+/* ---------- render ---------- */
+let lastW = 0, lastH = 0;
+function fitCanvas() {
+  // checked every frame: in the app the page can start before its view has a size
+  const w = cv.clientWidth || window.innerWidth, h = cv.clientHeight || window.innerHeight;
+  if (w < 2 || h < 2 || (w === lastW && h === lastH)) return;
+  lastW = w; lastH = h;
+  R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  sizeSticks(w, h);
+  for (const side of ['L', 'R']) if (sticks[side].id === null) restStick(sticks[side], side);
+  needRender = true;
+}
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  fitCanvas();
+  stepRemote(dt);
+  if (needRender) { needRender = false; R.render(scene, cam); }
+  requestAnimationFrame(loop);
+}
+iris.setControl('remote');
+applyLook(); paintGrip();
+requestAnimationFrame(loop);
+try { bridge.onReady(); } catch (e) { /* browser preview */ }
+emit(true);
+})();
+</script>
+</body>
+</html>

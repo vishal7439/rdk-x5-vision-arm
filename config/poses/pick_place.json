@@ -1,0 +1,19 @@
+{
+  "_about": "Taught pick and place for stage2/04_replay.py and the ROS 2 pick_place node. Positions are mm on the table from the base centre (x forward, y left). Keep picks 230-285 mm from the base: closer in, the elbow limit leaves little room to lift. Swap any xyz step for a taught pose, e.g. {\"pose\": \"pick\"}.",
+  "speed_dps": 40,
+  "steps": [
+    {"pose": "home"},
+    {"gripper": "open"},
+    {"xyz": [250, -80, 70]},
+    {"xyz": [250, -80, 15]},
+    {"grip_width_mm": 25},
+    {"wait": 0.4},
+    {"xyz": [250, -80, 80]},
+    {"xyz": [240, 120, 80]},
+    {"xyz": [240, 120, 50]},
+    {"gripper": "open"},
+    {"wait": 0.4},
+    {"xyz": [240, 120, 80]},
+    {"pose": "home"}
+  ]
+}

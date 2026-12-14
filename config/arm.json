@@ -1,0 +1,134 @@
+{
+  "_about": "Servo setup for the RDK X5 vision arm. Joint angles are CAD angles in degrees, the same numbers as the 3D viewer. README section 4 explains every field.",
+  "pca9685": {
+    "i2c_bus": "auto",
+    "address": 64,
+    "pwm_freq_hz": 50,
+    "osc_hz": 25000000
+  },
+  "joints": {
+    "m1": {
+      "label": "M1 gripper",
+      "channel": 0,
+      "min_us": 500,
+      "max_us": 2500,
+      "travel_deg": 180,
+      "servo_center_deg": 90,
+      "cad_at_center": 0,
+      "direction": 1,
+      "limits": [
+        0,
+        30
+      ],
+      "max_speed_dps": 90
+    },
+    "m2": {
+      "label": "M2 wrist roll",
+      "channel": 1,
+      "min_us": 500,
+      "max_us": 2500,
+      "travel_deg": 180,
+      "servo_center_deg": 90,
+      "cad_at_center": 0,
+      "direction": 1,
+      "limits": [
+        -90,
+        90
+      ],
+      "max_speed_dps": 90
+    },
+    "m3": {
+      "label": "M3 elbow",
+      "channel": 2,
+      "min_us": 500,
+      "max_us": 2500,
+      "travel_deg": 180,
+      "servo_center_deg": 90,
+      "cad_at_center": 0,
+      "direction": 1,
+      "limits": [
+        -90,
+        90
+      ],
+      "max_speed_dps": 60
+    },
+    "m4": {
+      "label": "M4 shoulder (20 kg)",
+      "channel": 3,
+      "min_us": 500,
+      "max_us": 2500,
+      "travel_deg": 180,
+      "servo_center_deg": 90,
+      "cad_at_center": 40,
+      "direction": 1,
+      "limits": [
+        -50,
+        50
+      ],
+      "max_speed_dps": 45
+    },
+    "m5": {
+      "label": "M5 base",
+      "channel": 4,
+      "min_us": 500,
+      "max_us": 2500,
+      "travel_deg": 180.0,
+      "servo_center_deg": 90.0,
+      "cad_at_center": -50.0,
+      "direction": 1,
+      "limits": [
+        -90,
+        40
+      ],
+      "max_speed_dps": 60,
+      "calibration": {
+        "time": "2026-12-14 18:50",
+        "points_cad_us": [
+          [
+            0.0,
+            2055.6
+          ]
+        ],
+        "note": "forward at servo 140 deg: the base gears meshed about 3 teeth off, so it turns 40 deg left and 140 deg right"
+      }
+    }
+  },
+  "rules": {
+    "camera_stand_fitted": true,
+    "m4_max_with_camera": 50,
+    "forearm_never_above_level": true,
+    "min_reach_mm": 150,
+    "min_finger_z_mm": 3
+  },
+  "motion": {
+    "rate_hz": 50,
+    "default_speed_dps": 40
+  },
+  "gripper": {
+    "open_deg": 30,
+    "closed_deg": 0
+  },
+  "poses": {
+    "home": {
+      "m5": 0,
+      "m4": 20,
+      "m3": -50,
+      "m2": 0,
+      "m1": 12
+    },
+    "photo": {
+      "m5": -90,
+      "m4": 0,
+      "m3": -45,
+      "m2": 0,
+      "m1": 12
+    },
+    "park": {
+      "m5": 0,
+      "m4": 20,
+      "m3": -50,
+      "m2": 0,
+      "m1": 0
+    }
+  }
+}

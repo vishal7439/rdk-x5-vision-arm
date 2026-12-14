@@ -1,0 +1,9 @@
+{
+  "_about": "Where the camera lens is, mm from the arm's centre (x forward, y left, z up). From the CAD: rev 8 front stand, camera tilted 40 deg on the ticks (other ticks move the lens only a few mm, leave it). table_mapper uses it (point:=solid, the default) to place tall objects correctly. With the old overhead stand (rev 5) set mount to \"overhead\" and use point:=center.",
+  "mount": "front",
+  "lens_xyz_mm": [
+    391.0,
+    0.0,
+    183.3
+  ]
+}
