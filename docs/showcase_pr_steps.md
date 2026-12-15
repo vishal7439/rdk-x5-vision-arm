@@ -1,25 +1,29 @@
-# Stage 3 submission: showcase PR steps (Vishal + junior)
+# Stage 3 submission: showcase PR steps (Bhavna + Vishal)
+
+**Participant:** Bhavna Shakya (GitHub `BhavnaShakya`), with help from her senior Vishal Bharti.
+The code lives in Vishal's repo, and the PR comes from Vishal's fork of the challenge repo.
+Bhavna is a collaborator on that fork, so she can open and update the PR.
 
 Robotics Dream Keeper Challenge 2026 Winter. **Final submissions close on December 15, 2026.**
 Do the parts in order. Every link below must open without signing in.
 
 | Part | What | Who |
 | --- | --- | --- |
-| A | Upload the demo video | Vishal |
-| B | Open the showcase PR | Junior (signed in to the **vishal7439** account if possible) or Vishal |
-| C | Post the final announcement on Discord | Vishal |
-| D | Add the video and Discord links to the PR | Whoever is signed in as **vishal7439** |
+| A | Upload the demo video | Bhavna and Vishal |
+| B | Open the showcase PR | Bhavna (done: PR #36) |
+| C | Post the final announcement on Discord | Bhavna, in her own challenge thread |
+| D | Add the video and Discord links to the PR | Bhavna or Vishal |
 | E | Check everything, answer reviews | Both |
 
 Already done, nothing to do here:
 
 - All Stage 1, 2, 3 code: https://github.com/vishal7439/rdk-x5-vision-arm (public, MIT)
 - The showcase file, ready on its own branch of the fork:
-  https://github.com/vishal7439/Robotics-Dream-Keeper-Challenge-Winter/blob/showcase/vishal7439-stage3/projects/VishalBharti-Project-RDKX5VisionArm.md
+  https://github.com/vishal7439/Robotics-Dream-Keeper-Challenge-Winter/blob/showcase/vishal7439-stage3/projects/BhavnaShakya-Project-RDKX5VisionArm.md
 
 ---
 
-## Part A: Demo video (Vishal)
+## Part A: Demo video (Bhavna and Vishal)
 
 The rules: **3 to 7 minutes**, 1080p if possible, show the hardware and the screen output, and
 **at least 30 seconds of continuous AI** (the camera detecting and the arm working, without a cut).
@@ -46,10 +50,19 @@ Do not put the video file into GitHub. Only the link goes in.
 
 ---
 
-## Part B: Open the PR (junior)
+## Part B: Open the PR (Bhavna)
 
-1. Sign in to GitHub. If possible use the **vishal7439** account: whoever opens the PR shows as its
-   author, and the participant is Vishal.
+**Done:** https://github.com/D-Robotics/Robotics-Dream-Keeper-Challenge-Winter/pull/36
+
+Bhavna, edit two things on PR #36 (only the PR's author can):
+
+- **Title:** click **Edit** next to the title, set it to `[Showcase] BhavnaShakya — RDK X5 Vision Arm (Stage 3)`, click **Save**.
+- **Description:** click **...** > **Edit** on the description, change the file name to
+  `projects/BhavnaShakya-Project-RDKX5VisionArm.md`, click **Update comment**.
+
+The steps used to open it, for reference:
+
+1. Sign in to GitHub as **BhavnaShakya** (a collaborator on Vishal's fork).
 2. Open this link:
    https://github.com/vishal7439/Robotics-Dream-Keeper-Challenge-Winter/pull/new/showcase/vishal7439-stage3
 3. Check the bar at the top:
@@ -59,7 +72,7 @@ Do not put the video file into GitHub. Only the link goes in.
 4. In **Title**, paste:
 
    ```text
-   [Showcase] VishalBharti — RDK X5 Vision Arm (Stage 3)
+   [Showcase] BhavnaShakya — RDK X5 Vision Arm (Stage 3)
    ```
 
 5. In the big description box, paste:
@@ -67,7 +80,7 @@ Do not put the video file into GitHub. Only the link goes in.
    ```markdown
    Stage 3 showcase for **RDK X5 Vision Arm**: a 3D-printed 5-servo arm that sorts objects with YOLO11m on the RDK X5 BPU, a VL53L0X ToF grab check on the gripper, a ROS 2 sorter node, and the IrisArm Android app.
 
-   - Showcase file: `projects/VishalBharti-Project-RDKX5VisionArm.md`
+   - Showcase file: `projects/BhavnaShakya-Project-RDKX5VisionArm.md`
    - Source: https://github.com/vishal7439/rdk-x5-vision-arm (MIT)
 
    The demo video and the community post permalink will be added to this PR as soon as they are posted.
@@ -80,27 +93,27 @@ Do not put the video file into GitHub. Only the link goes in.
    - [x] I agree that this showcase document may be used for program promotion, judging, and archives
    ```
 
-   The last box means Vishal agrees that the organizers may use the document. The file has
+   The last box means Bhavna agrees that the organizers may use the document. The file has
    the same sentence, as the challenge template requires.
 
 6. Click **Create pull request**.
 7. Copy the PR's address from the browser, for example
-   `https://github.com/D-Robotics/Robotics-Dream-Keeper-Challenge-Winter/pull/40`, and send it to Vishal.
+   `https://github.com/D-Robotics/Robotics-Dream-Keeper-Challenge-Winter/pull/40`, and share it with Vishal.
 
 If GitHub says the branch is not found, check that you opened the exact link in step 2.
 
 ---
 
-## Part C: Discord announcement (Vishal)
+## Part C: Discord announcement (Bhavna)
 
-Post this in your challenge thread on the official Discord, with the two links filled in:
+Bhavna posts this in her own challenge thread on the official Discord, with the two links filled in:
 
 ```text
 RDK X5 Vision Arm: Stage 3 final submission
 
 A 3D-printed 5-servo arm on the RDK X5 that sorts objects by itself: YOLO11m on the BPU
 (28.9 FPS, 30.7 detections/s live), a VL53L0X ToF grab check on the gripper, a ROS 2 sorter
-node, and my IrisArm Android app to control it.
+node, and the IrisArm Android app to control it. Built with help from my senior Vishal Bharti.
 
 Code (MIT): https://github.com/vishal7439/rdk-x5-vision-arm
 Demo video: <YouTube link from Part A>
@@ -115,11 +128,11 @@ phone, long-press the message > **Copy Message Link**. It looks like
 
 ## Part D: Add the video and Discord links to the PR
 
-This edits the file on the PR branch, so it must be done while signed in as **vishal7439**
-(another account can't change Vishal's fork). The PR updates by itself; there is no need to open a new one.
+This edits the file on the PR branch, so do it signed in as **BhavnaShakya** (collaborator) or
+**vishal7439** (fork owner). The PR updates by itself; there is no need to open a new one.
 
 1. Open the file on the PR branch:
-   https://github.com/vishal7439/Robotics-Dream-Keeper-Challenge-Winter/blob/showcase/vishal7439-stage3/projects/VishalBharti-Project-RDKX5VisionArm.md
+   https://github.com/vishal7439/Robotics-Dream-Keeper-Challenge-Winter/blob/showcase/vishal7439-stage3/projects/BhavnaShakya-Project-RDKX5VisionArm.md
 2. Click the **pencil** icon (Edit this file), top right of the file.
 3. Find the line that starts with `- **Demo video:**` and replace the **whole line** with:
 
@@ -148,7 +161,7 @@ https://github.com/vishal7439/rdk-x5-vision-arm/blob/main/projects/rdk-x5-vision
 
 - [ ] The video opens in a private/incognito browser window (no sign-in) and is 3 to 7 minutes
 - [ ] The Discord link opens the right message
-- [ ] The PR shows **1 file changed**: `projects/VishalBharti-Project-RDKX5VisionArm.md`
+- [ ] The PR shows **1 file changed**: `projects/BhavnaShakya-Project-RDKX5VisionArm.md`
 - [ ] The PR's description has all boxes ticked
 - [ ] https://github.com/vishal7439/rdk-x5-vision-arm opens in a private window
 - [ ] No passwords, tokens, Wi-Fi details or private screenshots anywhere
