@@ -75,7 +75,8 @@ python3 stage3/01_benchmark.py               # benchmark (once with the camera o
 
 `stage3/10_sort.sh` starts everything: servo driver, reach, gripper ToF, the app bridge
 (so the IrisArm app shows the arm and its STOP works), camera + YOLO11 + table_mapper,
-and the sorter. Web view: `http://<board IP>:8000`.
+and the sorter. Web view: `http://<board IP>:8000/TogetheROS/` (port 8000 on its own is TROS's
+start page; its **Web Display** link opens the same view).
 
 Which objects go where is set in `config/sorter.json`. With the pretrained YOLO11m
 (COCO), objects must be COCO classes (bottle, cup, cell phone, scissors, remote, mouse,
@@ -100,9 +101,10 @@ calibration: `bash stage3/autostart.sh restart`.
 | Camera to table | ArUco IDs 0-3 (40 mm) taped at (180, +-100) and (260, +-100) mm from the base centre; `stage2/05_calibrate_camera.py`; fit error must be under 3 mm | whenever the camera or its stand moves |
 | Gripper ToF | `config/tof.json`: `sensor_behind_tcp_mm` = sensor window to the grip point along the fingers | after moving the sensor |
 
-Status on Dec 14: M5 (base) calibrated: forward at servo 140 deg, so it turns 40 deg left
+Status on Dec 15: M5 (base) calibrated: forward at servo 140 deg, so it turns 40 deg left
 and 140 deg right. M4-M1 use the horn-fitting values (servos centred with the arm in the
-horn pose). The camera-to-table calibration is still to be done.
+horn pose). Camera-to-table calibration done with the camera on the front stand
+(`config/table_calib.json` on the board; redo it whenever the stand moves).
 
 ## 5. Safety
 
@@ -130,7 +132,7 @@ horn pose). The camera-to-table calibration is still to be done.
 | M4-M1 not measured | picks can land a few mm off | redo `00_calibrate_joints.py` slowly, one key press at a time, **y** at the pose |
 | ToF jumper wires on the moving gripper | `Errno 121 Remote I/O error` now and then | the tof node reopens the sensor by itself; reseat or solder the wires |
 | App ToF card says "grab missed" when idle | display only: it judges whenever the fingers are fairly closed | ignore unless a pick is running |
-| App Live page can stay black while Chrome shows the camera | the camera works; the app's WebView view needs a look | open `http://<board IP>:8000` in Chrome |
+| App Live page stayed black while Chrome showed the camera | the WebView had no height, and port 8000 alone is only TROS's start page | fixed on Dec 15: the WebView fills its box and opens `/TogetheROS/` directly; fallback: `http://<board IP>:8000/TogetheROS/` in Chrome |
 | Refused moves show as OK in the app | the driver refuses, the app says "M3 to 0 degrees" | watch the board log for `refused:` |
 | Control opens the 3D arm in Ghost mode | sticks move only the 3D arm | Options -> Live |
 | Pretrained COCO model | only COCO classes are found; COCO is trained on upright photos | a custom YOLO11 on your own objects (`models/README.md`) |
@@ -156,7 +158,7 @@ Fill in from `python3 stage3/01_benchmark.py` (the script prints this table):
 
 | Model | Input | BPU latency 1 thread | BPU FPS 1 thread | BPU FPS 2 threads | Live detections | BPU load (live) | CPU load | SoC temp |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| yolo11m_detect_bayese_640x640_nv12_modified.bin | 640x640 NV12 | 34.6 ms | 28.9 | 31.3 | (live run) | (live run) | (live run) | 47.5 C (BPU, idle) |
+| yolo11m_detect_bayese_640x640_nv12_modified.bin | 640x640 NV12 | 34.6 ms | 28.9 | 31.3 | 30.7 /s | 100 % | - | 47.5 C idle, about 60 C live |
 | yolo11n_detect_bayese_640x640_nv12.bin | 640x640 NV12 | (run with --model) | | | | | | |
 
 Measured on Dec 14 with `hrt_model_exec perf` (pure BPU, no camera): YOLO11m 640x640 NV12,
@@ -165,3 +167,14 @@ Measured on Dec 14 with `hrt_model_exec perf` (pure BPU, no camera): YOLO11m 640
 90-96 ms (camera -> detection, including pre- and post-processing), SoC 59-67 C.
 The live pipeline uses YOLO11m (TROS's YOLO11 config on RDK OS 3.5); the Stage 1 photo
 test uses YOLO11n.
+
+Measured on Dec 14 with the camera pipeline running (`stage3/01_benchmark.py` while the live
+launch runs): 30.7 detections per second on `/hobot_dnn_detection`, BPU ratio 100 % in
+`hrut_somstatus`, SoC about 60 C. The same `hrt_model_exec perf` test then drops to 97 ms and
+10.3 FPS, because the live YOLO11m already keeps the BPU busy. This is the BPU-path proof: the
+`.bin` model runs only on the BPU, and the BPU goes from idle (ratio 0) to full load when the
+live detector starts.
+
+Concurrent workloads during a sort: YOLO11m detection on the BPU, and on the CPU the
+table_mapper (pixels to table mm), the sorter's tracker (IDs, steady-object check), the
+VL53L0X ToF node, the arm driver's glided moves and the app bridge for the phone.

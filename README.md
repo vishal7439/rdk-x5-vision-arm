@@ -7,14 +7,39 @@ YOLO11n in the Stage 1 photo test), and the arm picks objects and drops
 them into bins. Everything runs on the board, with no cloud.
 
 Entry for the **Robotics Dream Keeper Challenge 2026 Winter**. This repo holds the
-**Stage 1 (Ignite)** and **Stage 2 (Build)** code, in two styles that share one library:
+**Stage 1 (Ignite)**, **Stage 2 (Build)** and **Stage 3 (Launch)** code, in two styles that
+share one library:
 
-- **Python scripts** in `stage1/` and `stage2/`, each runs on its own from the terminal.
+- **Python scripts** in `stage1/`, `stage2/` and `stage3/`, each runs on its own from the terminal.
 - **ROS 2 (TROS Humble) package** `rdk_arm` in `ros2_ws/`, with launch files.
+
+Plus the **IrisArm** Android app (`android/IrisArmApp`): live camera with YOLO boxes and the
+gripper ToF reading, joint sliders, a 3D arm with two thumb sticks and a grip slider, Pick,
+poses, tasks and voice commands. Stage 3 documentation: `docs/stage3/technical.md`.
 
 Everything here is run from **RDK Studio**: its Files view to upload, its Terminal to run.
 
 ---
+
+## Quick start (from GitHub, in the RDK X5 terminal)
+
+```bash
+git clone https://github.com/vishal7439/rdk-x5-vision-arm.git ~/rdk-x5-vision-arm
+cd ~/rdk-x5-vision-arm
+bash install.sh                  # one time: scripts, smbus2, tools, self test
+source setup_env.sh              # every new terminal
+bash stage2/09_ros2_build.sh     # build the ROS 2 package (once, and after updates)
+bash stage3/10_sort.sh           # launch: camera + YOLO11 + arm + ToF + app bridge + sorter
+```
+
+- **Stop:** Ctrl+C in the terminal, or **STOP** in the IrisArm app (releases every servo;
+  hold the arm). The switch on the servo supply cuts the servos whatever the software does.
+- **Start at power-on:** `bash stage3/autostart.sh install`, then open IrisArm and type the
+  board's IP.
+- **Recovery:** `pkill -INT -f "ros2 launch"`, then launch again; the full table is in
+  `docs/stage3/technical.md`, section 7.
+- First time on a new arm: wire it (section 2), calibrate the joints and the camera
+  (sections 4 and 5), then sort.
 
 ## 1. Put the code on the board (RDK Studio only)
 
@@ -31,7 +56,7 @@ Everything here is run from **RDK Studio**: its Files view to upload, its Termin
    ```
 
    It makes the scripts executable, installs `smbus2` (I2C), checks `i2c-tools` and
-   `colcon`, and runs the hardware-free self test (`tests/test_armlib.py`, 22 checks).
+   `colcon`, and runs the hardware-free self test (`tests/test_armlib.py`, 41 checks).
 6. In **every new terminal**:
 
    ```bash
@@ -85,7 +110,7 @@ The servo supply ground and the RDK X5 ground must meet (through the PCA9685 GND
 | Find the servo board (I2C) | `bash stage1/03_i2c_scan.sh` | `i2cdetect` table with `40` on bus 5 |
 | First motion | `python3 stage1/04_gripper_test.py` | gripper opens and closes 3 times |
 | First AI (Python) | `python3 stage1/05_yolo_photo.py` | YOLO11n on the BPU, result picture + log |
-| First AI (ROS 2, live) | `bash stage1/06_tros_yolo_live.sh` | live boxes at `http://<board IP>:8000` |
+| First AI (ROS 2, live) | `bash stage1/06_tros_yolo_live.sh` | live boxes at `http://<board IP>:8000/TogetheROS/` |
 | ROS 2 proof | `bash stage1/07_tros_proof.sh` (2nd terminal) | topics, detection rate, one message, BPU load |
 
 Every script saves its output in `evidence/stage1/` with a time stamp. Download what you
@@ -179,7 +204,7 @@ source setup_env.sh                   # in every terminal
 | Terminal | Command | What runs |
 | --- | --- | --- |
 | 1 | `bash stage2/10_ros2_arm.sh` (`dry_run:=true` to test) | `arm_driver` (PCA9685, safety, smoothing) + `reach` (IK) |
-| 2 | `bash stage2/11_ros2_vision.sh` | MIPI camera + YOLO11 on the BPU + web view :8000 + `table_mapper` |
+| 2 | `bash stage2/11_ros2_vision.sh` | MIPI camera + YOLO11 on the BPU + web view :8000/TogetheROS/ + `table_mapper` |
 | 3 | `ros2 run rdk_arm arm_teleop` | keyboard control through ROS 2 |
 | 3 | `ros2 run rdk_arm pick_place --ros-args -p loops:=3` | taught pick and place through ROS 2 |
 | 4 | `bash stage2/12_ros2_proof.sh` | saves nodes, topics, rates and sample messages |
