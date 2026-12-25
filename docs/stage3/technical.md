@@ -154,12 +154,11 @@ horn pose). Camera-to-table calibration done with the camera on the front stand
 
 ## 8. Benchmark
 
-Fill in from `python3 stage3/01_benchmark.py` (the script prints this table):
+Measured on the RDK X5 with `python3 stage3/01_benchmark.py` (the script prints this table):
 
 | Model | Input | BPU latency 1 thread | BPU FPS 1 thread | BPU FPS 2 threads | Live detections | BPU load (live) | CPU load | SoC temp |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | yolo11m_detect_bayese_640x640_nv12_modified.bin | 640x640 NV12 | 34.6 ms | 28.9 | 31.3 | 30.7 /s | 100 % | - | 47.5 C idle, about 60 C live |
-| yolo11n_detect_bayese_640x640_nv12.bin | 640x640 NV12 | (run with --model) | | | | | | |
 
 Measured on Dec 14 with `hrt_model_exec perf` (pure BPU, no camera): YOLO11m 640x640 NV12,
 34.6 ms average latency and 28.9 FPS on one thread, 31.3 FPS with two threads; BPU idle
