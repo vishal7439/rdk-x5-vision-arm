@@ -4,16 +4,17 @@
 The code lives in Vishal's repo, and the PR comes from Vishal's fork of the challenge repo.
 Bhavna is a collaborator on that fork, so she can open and update the PR.
 
-Robotics Dream Keeper Challenge 2026 Winter. **Final submissions close on December 15, 2026.**
+Robotics Dream Keeper Challenge 2026 Winter. **Final submissions close on December 31, 2026**
+(extended from December 15).
 Do the parts in order. Every link below must open without signing in.
 
-| Part | What | Who |
-| --- | --- | --- |
-| A | Upload the demo video | Bhavna and Vishal |
-| B | Open the showcase PR | Bhavna (done: PR #36) |
-| C | Post the final announcement on Discord | Bhavna, in her own challenge thread |
-| D | Add the video and Discord links to the PR | Bhavna or Vishal |
-| E | Check everything, answer reviews | Both |
+| Part | What | Who | Status |
+| --- | --- | --- | --- |
+| A | Upload the demo video | Bhavna and Vishal | Done: https://youtu.be/R2kNp5ab3H0 |
+| B | Open the showcase PR | Bhavna | Done: https://github.com/D-Robotics/Robotics-Dream-Keeper-Challenge-Winter/pull/36 |
+| C | Post the final announcement on Discord | Bhavna, in her own challenge thread | Text is ready in Part C |
+| D | Add the video and Discord links to the PR | Bhavna or Vishal | Links are in. **Bhavna: do step 6** |
+| E | Check everything, answer reviews | Both | |
 
 Already done, nothing to do here:
 
@@ -24,6 +25,8 @@ Already done, nothing to do here:
 ---
 
 ## Part A: Demo video (Bhavna and Vishal)
+
+**Done:** https://youtu.be/R2kNp5ab3H0
 
 The rules: **3 to 7 minutes**, 1080p if possible, show the hardware and the screen output, and
 **at least 30 seconds of continuous AI** (the camera detecting and the arm working, without a cut).
@@ -54,11 +57,8 @@ Do not put the video file into GitHub. Only the link goes in.
 
 **Done:** https://github.com/D-Robotics/Robotics-Dream-Keeper-Challenge-Winter/pull/36
 
-Bhavna, edit two things on PR #36 (only the PR's author can):
-
-- **Title:** click **Edit** next to the title, set it to `[Showcase] BhavnaShakya — RDK X5 Vision Arm (Stage 3)`, click **Save**.
-- **Description:** click **...** > **Edit** on the description, change the file name to
-  `projects/BhavnaShakya-Project-RDKX5VisionArm.md`, click **Update comment**.
+The title and the file name in the description already say BhavnaShakya. The description needs one
+last edit: Part D, step 6.
 
 The steps used to open it, for reference:
 
@@ -106,7 +106,8 @@ If GitHub says the branch is not found, check that you opened the exact link in 
 
 ## Part C: Discord announcement (Bhavna)
 
-Bhavna posts this in her own challenge thread on the official Discord, with the two links filled in:
+Bhavna posts this in her own challenge thread on the official Discord
+(https://discord.com/channels/1300358874280230994/1570152574429175970):
 
 ```text
 RDK X5 Vision Arm: Stage 3 final submission
@@ -116,8 +117,8 @@ A 3D-printed 5-servo arm on the RDK X5 that sorts objects by itself: YOLO11m on 
 node, and the IrisArm Android app to control it. Built with help from my senior Vishal Bharti.
 
 Code (MIT): https://github.com/vishal7439/rdk-x5-vision-arm
-Demo video: <YouTube link from Part A>
-Showcase PR: <PR link from Part B>
+Demo video: https://youtu.be/R2kNp5ab3H0
+Showcase PR: https://github.com/D-Robotics/Robotics-Dream-Keeper-Challenge-Winter/pull/36
 ```
 
 Then copy the post's permalink: on PC, right-click the message > **Copy Message Link**; on the
@@ -127,6 +128,9 @@ phone, long-press the message > **Copy Message Link**. It looks like
 ---
 
 ## Part D: Add the video and Discord links to the PR
+
+**Steps 1 to 5 are done:** both links are on the page. **Step 6 is left**, and only Bhavna can do it,
+because she opened the PR.
 
 This edits the file on the PR branch, so do it signed in as **BhavnaShakya** (collaborator) or
 **vishal7439** (fork owner). The PR updates by itself; there is no need to open a new one.
@@ -148,9 +152,24 @@ This edits the file on the PR branch, so do it signed in as **BhavnaShakya** (co
 
 5. Click **Commit changes...**, keep **Commit directly to the `showcase/vishal7439-stage3` branch**,
    write `Add demo video and community post links`, and click **Commit changes**.
-6. Open the PR (link from Part B), click **...** > **Edit** on the description, tick the two boxes
-   that were empty, and delete the sentence "The demo video and the community post permalink will be
-   added...". Click **Update comment**.
+6. Open the PR (link from Part B), click **...** > **Edit** on the description, select everything in
+   the box, and paste this over it. Then click **Update comment**.
+
+   ```markdown
+   Stage 3 showcase for **RDK X5 Vision Arm**: a 3D-printed 5-servo arm that sorts objects with YOLO11m on the RDK X5 BPU, a VL53L0X ToF grab check on the gripper, a ROS 2 sorter node, and the IrisArm Android app.
+
+   - Showcase file: `projects/BhavnaShakya-Project-RDKX5VisionArm.md`
+   - Source: https://github.com/vishal7439/rdk-x5-vision-arm (MIT)
+   - Demo video: https://youtu.be/R2kNp5ab3H0
+   - Community post: https://discord.com/channels/1300358874280230994/1570152574429175970
+
+   - [x] Participant name matches the filename
+   - [x] Current stage is stated
+   - [x] Source repository is public
+   - [x] Required evidence links are included
+   - [x] Demo link is stable
+   - [x] I agree that this showcase document may be used for program promotion, judging, and archives
+   ```
 
 Keep the copy in the code repo the same (optional): edit
 https://github.com/vishal7439/rdk-x5-vision-arm/blob/main/projects/rdk-x5-vision-arm.md the same way.
@@ -170,7 +189,7 @@ https://github.com/vishal7439/rdk-x5-vision-arm/blob/main/projects/rdk-x5-vision
 
 - **If a reviewer asks for changes:** edit the same file on the same branch (Part D, steps 1 to 5).
   The PR updates by itself. Reply to the reviewer in the PR.
-- **Keep everything online** until at least **January 31, 2027**: judging runs Dec 16 to 31, the
+- **Keep everything online** until at least **January 31, 2027**: judging runs Jan 1 to 6, the
   Show & Tell is on Jan 7, and the long-tail showcase runs to Jan 31. Do not delete or rename the
   repo, the fork, the branch or the video, and do not make them private.
 - **Do not merge or close the PR yourself:** the organizers merge it.

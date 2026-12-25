@@ -6,6 +6,8 @@ older overhead stand), YOLO11 runs on the BPU (YOLO11m in the live camera pipeli
 YOLO11n in the Stage 1 photo test), and the arm picks objects and drops
 them into bins. Everything runs on the board, with no cloud.
 
+**Demo video:** https://youtu.be/R2kNp5ab3H0
+
 Entry for the **Robotics Dream Keeper Challenge 2026 Winter**. This repo holds the
 **Stage 1 (Ignite)**, **Stage 2 (Build)** and **Stage 3 (Launch)** code, in two styles that
 share one library:
