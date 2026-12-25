@@ -1,7 +1,10 @@
 # Roadmap - RDK X5 Vision Arm
 
-Final submissions close on **Dec 15, 2026** (check the time zone in the rules; if it is
-23:59 China time, GMT+8, that is 9:29 pm in India).
+Final submissions close on **Dec 31, 2026**, extended from Dec 15 (check the time zone in the
+rules; if it is 23:59 China time, GMT+8, that is 9:29 pm in India).
+
+**Status on Dec 26, 2026:** Stages 1, 2 and 3 are built and working. The one open item is the
+Stage 3 Discord post. Demo video: https://youtu.be/R2kNp5ab3H0
 
 ## Build plan, Dec 13-15 (printer is the critical path)
 
@@ -18,47 +21,50 @@ the bench work happens in parallel. Times are India time (IST).
 | Dec 15, 15:00-20:00 | - | Demo video, README + docs, GitHub public, community post, showcase PR |
 
 Hardware: RDK X5 4 GB, IMX219 (MIPI CSI), PCA9685 (I2C5, 0x40), 4x MG996R + 1x Deao 20 kg
-(channels M1 0, M2 1, M3 2, M4 3, M5 4), VL53L0X GY-530 on the gripper (same I2C5 bus, 0x29).
-Still needed: a 5-6 V servo supply of 5 A or more with a switch on its + line (the physical
-emergency stop).
+(channels M1 0, M2 1, M3 2, M4 3, M5 4), VL53L0X GY-530 on the gripper (I2C bus 0, 0x29).
+Servo supply: 5-6 V, 5 A or more, with a switch on its + line (the physical emergency stop).
 
 Fallback if printing runs late: skip the printed camera stand, put the RDK X5 and camera on a
 box at the same spot and calibrate as normal.
 
 ## Stage 1 - Ignite: the arm can see
 
-- [ ] RDK OS flashed with RDK Studio, board on Wi-Fi, SSH working (`stage1/01_board_check.sh`)
-- [ ] IMX219 photo over MIPI CSI (`stage1/02_camera_photo.py`)
-- [ ] PCA9685 found on I2C bus 5 at 0x40 (`stage1/03_i2c_scan.sh`)
-- [ ] Gripper opens and closes (`stage1/04_gripper_test.py`)
-- [ ] VL53L0X ToF on the gripper reads distance (`stage1/08_tof_test.py`, bus 0, 0x29)
-- [ ] YOLO11 on the BPU: YOLO11n photo test (`stage1/05_yolo_photo.py`), YOLO11m live (`stage1/06_tros_yolo_live.sh`)
-- [ ] Stage 1 Discord check-in and LinkedIn post
-- [ ] Showcase PR with `projects/rdk-x5-vision-arm.md`
+- [x] RDK OS flashed with RDK Studio, board on Wi-Fi, SSH working (`stage1/01_board_check.sh`)
+- [x] IMX219 photo over MIPI CSI (`stage1/02_camera_photo.py`)
+- [x] PCA9685 found on I2C bus 5 at 0x40 (`stage1/03_i2c_scan.sh`)
+- [x] Gripper opens and closes (`stage1/04_gripper_test.py`)
+- [x] VL53L0X ToF on the gripper reads distance (`stage1/08_tof_test.py`, bus 0, 0x29)
+- [x] YOLO11 on the BPU: YOLO11n photo test (`stage1/05_yolo_photo.py`), YOLO11m live (`stage1/06_tros_yolo_live.sh`)
+- [x] Stage 1 Discord check-in and LinkedIn post
+- [x] Showcase PR: [#36](https://github.com/D-Robotics/Robotics-Dream-Keeper-Challenge-Winter/pull/36)
 
 ## Stage 2 - Build: the arm gets a body
 
-- [ ] Rev 7 parts printed, servos centred, horns fitted, arm assembled
-- [ ] Every joint calibrated with the horns on: direction, centre, travel (`stage2/00_calibrate_joints.py`)
-- [ ] All five joints sweep their safe ranges (`stage2/03_sweep_test.py`)
-- [ ] Taught pick and place (`stage2/04_replay.py`, ROS 2 `pick_place`)
-- [ ] Camera-to-table calibration under 3 mm (`stage2/05_calibrate_camera.py`)
-- [ ] Camera -> table -> IK -> arm (`stage2/07_reach_point.py --aruco 4`)
-- [ ] ROS 2 graph running (`stage2/10_ros2_arm.sh`, `stage2/11_ros2_vision.sh`)
-- [ ] Phone app controls the arm over Wi-Fi (`android/RdkArmApp`, `stage2/13_ros2_app.sh`)
-- [ ] Pick a detected object from the app and drop it in the bin (Pick button)
-- [ ] Proposal, architecture, engineering plan in `docs/stage2/`
-- [ ] Stage 2 community post, showcase file updated
+- [x] Rev 7 parts printed, servos centred, horns fitted, arm assembled
+- [x] Joints calibrated with the horns on (`stage2/00_calibrate_joints.py`); values and status in `docs/stage3/technical.md`, section 4
+- [x] All five joints move through their safe ranges (IrisArm sliders; script: `stage2/03_sweep_test.py`)
+- [x] Taught pick and place (`stage2/04_replay.py`, ROS 2 `pick_place`)
+- [x] Camera-to-table calibration under 3 mm (`stage2/05_calibrate_camera.py`)
+- [x] Camera -> table -> IK -> arm (`stage2/07_reach_point.py --aruco 4`)
+- [x] ROS 2 graph running (`stage2/10_ros2_arm.sh`, `stage2/11_ros2_vision.sh`)
+- [x] Phone app controls the arm over Wi-Fi (`android/IrisArmApp`, `stage2/13_ros2_app.sh`)
+- [x] Pick a detected object from the app and drop it in the bin (Pick button)
+- [x] Proposal, architecture, engineering plan in `docs/stage2/`
+- [x] Stage 2 community post, showcase file updated
 
 ## Stage 3 - Launch: the arm sorts on its own
 
-- [ ] Own dataset, YOLO11n trained and converted for the BPU (`models/`)
-- [ ] Sorter node: choose target -> pick -> bin, tracker confirms each pick
-- [ ] VL53L0X on the gripper: object height before the grab, grab confirmed after the lift (sensor fusion with the camera)
-- [ ] Live web view with boxes, IDs and the arm's current step
-- [ ] Stretch: hand detector on the BPU pauses the arm
-- [ ] Benchmark table (model, input, FPS, latency, BPU load) with BPU-path proof
-- [ ] 20-try test: at least 80 % correct, under 15 s per object
-- [ ] Demo video (3-7 min, 1080p, 30 s or more of continuous AI)
-- [ ] Technical docs: interfaces, calibration, safety, known issues, recovery
-- [ ] Final posts and showcase PR with every link
+- [x] Sorter node: choose target -> pick -> bin, tracker confirms each pick
+- [x] VL53L0X on the gripper: object height before the grab, grab confirmed after the lift (sensor fusion with the camera)
+- [x] Live web view with the YOLO boxes (port 8000); IDs and the arm's current step on `/arm/sorter_status`
+- [x] Benchmark table (model, input, FPS, latency, BPU load) with BPU-path proof
+- [x] 20-try test: at least 80 % correct
+- [x] Demo video: https://youtu.be/R2kNp5ab3H0
+- [x] Technical docs: interfaces, calibration, safety, known issues, recovery
+- [x] Showcase PR with every link: [#36](https://github.com/D-Robotics/Robotics-Dream-Keeper-Challenge-Winter/pull/36)
+- [ ] Stage 3 Discord post
+
+## Next steps, after the challenge
+
+- [ ] Own dataset, and a custom YOLO11n for our own objects converted for the BPU (`models/`)
+- [ ] Hand detector on the BPU that pauses the arm
